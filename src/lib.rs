@@ -34,7 +34,7 @@ use windows::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 #[allow(clippy::missing_safety_doc)]
 #[allow(non_snake_case)]
 #[no_mangle]
-pub unsafe extern "stdcall" fn DllMain(hmodule: HINSTANCE, reason: u32, _: *mut std::ffi::c_void) {
+pub unsafe extern "system" fn DllMain(hmodule: HINSTANCE, reason: u32, _: *mut std::ffi::c_void) {
     if reason == DLL_PROCESS_ATTACH {
         trace!("DllMain()");
         std::thread::spawn(move || {
@@ -266,7 +266,7 @@ impl ImguiRenderLoop for MainHud {
                             self.show = true;
                         }
                     }
-                };
+                }
                 ui.same_line();
                 if ui.button("Reset to Vanilla") {
                     for (tw, _) in &mut self.tweaks {
@@ -275,14 +275,14 @@ impl ImguiRenderLoop for MainHud {
                             self.show = true;
                         }
                     }
-                };
+                }
 
                 if ui.button("Load Config") {
                     if let Err(e) = self.load_config() {
                         self.errors.entry("Config".to_owned()).or_default().push(e);
                         self.show = true;
                     }
-                };
+                }
                 ui.same_line();
                 let config_hovered = ui.is_item_hovered();
                 if ui.button("Save Config") {
@@ -290,7 +290,7 @@ impl ImguiRenderLoop for MainHud {
                         self.errors.entry("Config".to_owned()).or_default().push(e);
                         self.show = true;
                     }
-                };
+                }
                 if config_hovered || ui.is_item_hovered() {
                     ui.tooltip_text("swQolSuite.toml, next to game's exe");
                 }
