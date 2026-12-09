@@ -2,6 +2,10 @@
 
 More info: [The Future of swQolSuite](https://github.com/PieKing1215/swQolSuite/issues/4)
 
+> **Stormworks 1.15.28 update:** this working tree updates the memory patterns and
+> editor offsets for Stormworks 1.15.28 (the 64-bit audio engine update). The upstream
+> project is still on hiatus, and the EULA warning still applies.
+
 # swQolSuite
 Mod for [Stormworks: Build and Rescue](https://store.steampowered.com/app/573090/Stormworks_Build_and_Rescue/) that adds some QOL settings.<br/>
 Only supports 64 bit Windows version (stormworks64.exe). It might work through wine/proton/etc, but untested.
@@ -14,12 +18,17 @@ Due to the nature of these methods, I won't make any guarantees about stability.
 **If something goes wrong it will most likely crash your game, so please save your work often.**<br/>
 Injecting or ejecting the mod are the most likely to crash, but it might also be possible when changing settings while in use (eg. changing editor settings while in editor)<br/>
 
+**The Stormworks EULA may prohibit DLL injection or game modification, and using this mod can get your account banned. Use it at your own risk.**<br/>
 **swQolSuite will likely be flagged by your Windows/antiviruses** (`Trojan:Win32/Wacatac.B!ml`) as a side effect of how it works. The way swQolSuite injects into the game is similar to how some viruses hook other processes, and some antiviruses will detect this.
 Obviously I will say this repo (PieKing1215/swQolSuite) and official builds do not actually contain malware to my knowledge, but if you want to be sure, look over the code and [build from source](https://github.com/PieKing1215/swQolSuite/wiki/Building).
 
 swQolSuite is not a cheating/griefing tool, please do not request features that give you an advantage over other players in multiplayer.
 
 ## Download
+> The prebuilt artifacts linked below are from the upstream project and do **not** contain
+> this Stormworks 1.15.28 update. Build this working tree (or use a release from this tree)
+> for 1.15.28.
+
 For releases, see [Releases](../../releases).<br/>
 For dev builds: sign in to GitHub, go [here](https://github.com/PieKing1215/swQolSuite/actions/workflows/autobuild.yml?query=branch%3Amain+is%3Asuccess), click the latest one, scroll down to "Artifacts" and download it.<br/>
 Or download the latest at https://nightly.link/PieKing1215/swQolSuite/workflows/autobuild/main<br/>
@@ -38,7 +47,8 @@ You can press the grave/backtick/tilde key [`` `~ ``] to toggle the visibility o
 
 ## Game Updates
 The patches are set up so they should usually continue to work after game updates unless related parts of code were touched.<br/>
-If after an update any patches fail, you should just get an error in the error window and the failing tweak will be disabled until it is updated to work again.
+If after an update any patches fail, you should just get an error in the error window and the failing tweak will be disabled until it is updated to work again.<br/>
+The current patterns target **Stormworks 1.15.28**. Older builds are still matched by fallback patterns where available, but are not tested.
 
 # Features
 See [Tweaks & Settings](https://github.com/PieKing1215/swQolSuite/wiki/Tweaks-&-Settings)
