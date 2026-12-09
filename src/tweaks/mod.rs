@@ -98,6 +98,17 @@ impl MemoryRegionExt for MemoryRegion {
     }
 }
 
+/// True when a single-pattern scan failed only because the pattern had no matches.
+/// Callers use this to decide whether an older fallback pattern is safe to try; a
+/// duplicate pattern must never fall through to a different patch site.
+#[must_use]
+pub fn is_no_matches(err: &anyhow::Error) -> bool {
+    matches!(
+        err.downcast_ref::<ScanAOBSingleError>(),
+        Some(ScanAOBSingleError::NoMatches)
+    )
+}
+
 pub struct TweakWrapper {
     inner: Box<dyn Tweak + Send + Sync>,
     settings: Vec<Box<dyn SettingUntyped + Send + Sync>>,
