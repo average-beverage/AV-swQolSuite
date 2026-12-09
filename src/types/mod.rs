@@ -6,16 +6,18 @@ pub struct Transform {
     pub rotation_mat3f_cur: [f32; 9],
 }
 
+// Offsets are for Stormworks 1.15.28. 1.15.28 inserted 0x38 bytes above 0xab0 in the
+// editor, so every field from there up moved.
 #[memory_layout::memory_layout]
 #[repr(C)]
 pub struct GameStateEditor {
-    #[field_offset(0x1420)]
+    #[field_offset(0x1460)]
     pub place_transform: Transform,
-    #[field_offset(0x1578)]
+    #[field_offset(0x15b8)]
     pub placing_flip_type: *mut (),
-    #[field_offset(0x1580)]
+    #[field_offset(0x15c0)]
     pub flip_parent: FlipParent,
-    #[field_offset(0x26e8)]
+    #[field_offset(0x2728)]
     pub dev_ui_visible: bool,
 }
 
