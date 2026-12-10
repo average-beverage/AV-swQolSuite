@@ -3,13 +3,14 @@ use std::{borrow::Borrow, fmt, marker::PhantomData};
 use hudhook::imgui;
 use memory_rs::internal::{
     injections::{Inject, Injection},
-    memory::MemoryPattern,
     memory_region::MemoryRegion,
 };
 use num_traits::ToBytes;
 use retour::GenericDetour;
 use serde::{Deserialize, Serialize};
 use settings::{slider::SliderBuilder, toggle::ToggleBuilder, SettingUntyped};
+
+use crate::game::Aob;
 
 pub mod dev_mode;
 pub mod editor_camera_speed;
@@ -63,52 +64,6 @@ pub trait Tweak {
     }
 }
 
-#[derive(Debug)]
-pub enum ScanAOBSingleError {
-    Error(anyhow::Error),
-    NoMatches,
-    MultipleMatches,
-}
-
-impl std::fmt::Display for ScanAOBSingleError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        std::fmt::Debug::fmt(&self, f)
-    }
-}
-
-pub trait MemoryRegionExt {
-    fn scan_aob_single(
-        &self,
-        pat: &memory_rs::internal::memory::MemoryPattern,
-    ) -> anyhow::Result<usize>;
-}
-
-impl MemoryRegionExt for MemoryRegion {
-    fn scan_aob_single(
-        &self,
-        pat: &memory_rs::internal::memory::MemoryPattern,
-    ) -> anyhow::Result<usize> {
-        let matches = self.scan_aob_all_matches(pat)?;
-
-        match matches.len() {
-            0 => anyhow::bail!(ScanAOBSingleError::NoMatches),
-            1 => Ok(matches[0]),
-            _ => anyhow::bail!(ScanAOBSingleError::MultipleMatches),
-        }
-    }
-}
-
-/// True when a single-pattern scan failed only because the pattern had no matches.
-/// Callers use this to decide whether an older fallback pattern is safe to try; a
-/// duplicate pattern must never fall through to a different patch site.
-#[must_use]
-pub fn is_no_matches(err: &anyhow::Error) -> bool {
-    matches!(
-        err.downcast_ref::<ScanAOBSingleError>(),
-        Some(ScanAOBSingleError::NoMatches)
-    )
-}
-
 pub struct TweakWrapper {
     inner: Box<dyn Tweak + Send + Sync>,
     settings: Vec<Box<dyn SettingUntyped + Send + Sync>>,
@@ -117,7 +72,9 @@ pub struct TweakWrapper {
 }
 
 impl TweakWrapper {
-    pub fn new<T: Tweak + TweakConfig + Send + Sync + 'static>(region: &MemoryRegion) -> anyhow::Result<Self> {
+    pub fn new<T: Tweak + TweakConfig + Send + Sync + 'static>(
+        region: &MemoryRegion,
+    ) -> anyhow::Result<Self> {
         let mut builder = TweakBuilder { region, settings: vec![], category: None };
 
         let tw = T::new(&mut builder)?;
@@ -126,7 +83,7 @@ impl TweakWrapper {
             inner: Box::new(tw),
             settings: builder.settings,
             category: builder.category,
-            title: T::CONFIG_ID.to_owned()
+            title: T::CONFIG_ID.to_owned(),
         })
     }
 
@@ -221,7 +178,7 @@ impl<T> From<(T, T)> for Defaults<T> {
 }
 
 pub struct TweakBuilder<'a> {
-    pub region: &'a MemoryRegion,
+    region: &'a MemoryRegion,
     settings: Vec<Box<dyn SettingUntyped + Send + Sync>>,
     category: Option<String>,
 }
@@ -231,40 +188,38 @@ impl<'b> TweakBuilder<'b> {
         self.category = category.map(Into::into);
     }
 
-    pub fn injection(
-        &self,
-        scan_pattern: impl Borrow<MemoryPattern>,
-        inject: Vec<u8>,
-        at: InjectAt,
-    ) -> anyhow::Result<Injection> {
-        let scan_pattern = scan_pattern.borrow();
-        let addr = self.region.scan_aob_single(scan_pattern)?;
+    /// Find the single address of `aob` in the game's code.
+    pub fn find(&self, aob: &Aob) -> anyhow::Result<usize> {
+        aob.find(self.region)
+    }
+
+    pub fn injection(&self, aob: &Aob, inject: Vec<u8>, at: InjectAt) -> anyhow::Result<Injection> {
+        let addr = self.find(aob)?;
+        let size = aob.size();
         let entry = match at {
             InjectAt::Start => addr,
             InjectAt::StartOffset(ofs) => addr.wrapping_add_signed(ofs),
-            InjectAt::End => addr + scan_pattern.size - inject.len(),
-            InjectAt::EndOffset(ofs) => {
-                (addr + scan_pattern.size - inject.len()).wrapping_add_signed(ofs)
-            },
+            InjectAt::End => addr + size - inject.len(),
+            InjectAt::EndOffset(ofs) => (addr + size - inject.len()).wrapping_add_signed(ofs),
         };
         Ok(Injection::new(entry, inject))
     }
 
     pub fn number_injection<N: ToBytes + Default>(
         &self,
-        scan_pattern: impl Borrow<MemoryPattern>,
+        aob: &Aob,
         at: InjectAt,
     ) -> anyhow::Result<NumberInjection<N>> {
-        let scan_pattern = scan_pattern.borrow();
         let placeholder_inject = N::default().to_le_bytes().as_ref().to_vec();
-        let addr = self.region.scan_aob_single(scan_pattern)?;
+        let addr = self.find(aob)?;
+        let size = aob.size();
         let entry = match at {
             InjectAt::Start => addr,
             InjectAt::StartOffset(ofs) => addr.wrapping_add_signed(ofs),
-            InjectAt::End => addr + scan_pattern.size - placeholder_inject.len(),
+            InjectAt::End => addr + size - placeholder_inject.len(),
             InjectAt::EndOffset(ofs) => {
-                (addr + scan_pattern.size - placeholder_inject.len()).wrapping_add_signed(ofs)
-            },
+                (addr + size - placeholder_inject.len()).wrapping_add_signed(ofs)
+            }
         };
         Ok(NumberInjection::new(Injection::new(
             entry,
