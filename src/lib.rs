@@ -117,7 +117,7 @@ impl MainHud {
         match tw {
             Ok(tw) => {
                 self.tweaks.push((tw, T::CONFIG_ID));
-            }
+            },
             Err(e) => self
                 .errors
                 .entry(T::CONFIG_ID.to_owned())

@@ -38,7 +38,7 @@ fn check_patterns() {
         Err(error) => {
             eprintln!("Could not open stormworks64.exe: {error}");
             std::process::exit(2);
-        }
+        },
     };
 
     let mut passed = 0;
@@ -50,11 +50,11 @@ fn check_patterns() {
             Ok(address) => {
                 passed += 1;
                 println!("OK    {address:#x}  {}  [{}]", aob.finds, aob.version);
-            }
+            },
             Err(_) if aob.version != version::V1_15_28 => {
                 skipped += 1;
                 println!("SKIP  {}  [{}] (legacy pattern)", aob.finds, aob.version);
-            }
+            },
             Err(error) => {
                 failed += 1;
                 println!("FAIL  {}  [{}]", aob.finds, aob.version);
