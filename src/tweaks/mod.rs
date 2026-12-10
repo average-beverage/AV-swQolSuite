@@ -219,7 +219,7 @@ impl<'b> TweakBuilder<'b> {
             InjectAt::End => addr + size - placeholder_inject.len(),
             InjectAt::EndOffset(ofs) => {
                 (addr + size - placeholder_inject.len()).wrapping_add_signed(ofs)
-            }
+            },
         };
         Ok(NumberInjection::new(Injection::new(
             entry,

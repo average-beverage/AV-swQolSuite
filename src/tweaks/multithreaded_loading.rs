@@ -80,7 +80,7 @@ impl Tweak for MultithreadedLoadingTweak {
                             *LOAD_ROM_THREAD
                                 .lock()
                                 .unwrap_or_else(PoisonError::into_inner) = Some(thread);
-                        }
+                        },
                         Err(_) => {
                             load_rom(
                                 args.0 as *mut (),
