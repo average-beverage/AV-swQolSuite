@@ -9,15 +9,13 @@ use std::{
 
 use anyhow::Context;
 use hudhook::imgui::Key;
-use memory_rs::{
-    generate_aob_pattern,
-    internal::injections::{Inject, Injection},
-};
+use memory_rs::internal::injections::{Inject, Injection};
 use retour::GenericDetour;
 
-use crate::types::{ComponentBase, GameStateEditor, Transform};
+use crate::game::aob;
+use crate::game::types::{ComponentBase, GameStateEditor, Transform};
 
-use super::{Defaults, InjectAt, MemoryRegionExt, Tweak, TweakConfig};
+use super::{Defaults, InjectAt, Tweak, TweakConfig};
 
 const EDIT_TRANSFORM_DEFAULTS: Defaults<bool> = Defaults::new(true, false);
 const SHIFT_COPY_TRANSFORM_DEFAULTS: Defaults<bool> = Defaults::new(true, false);
@@ -146,19 +144,8 @@ impl Tweak for TransformEditTweak {
             }
 
             // update quaternion function
-            #[rustfmt::skip]
-            let memory_pattern = generate_aob_pattern![
-                0x40, 0x53,                                                // PUSH       RBX
-                0x48, 0x81, 0xec, 0x80, 0x00, 0x00, 0x00,                  // SUB        RSP,0x80
-                0x48, 0x8b, 0x05, _, _, _, _,                              // MOV        RAX,qword ptr _
-                0x48, 0x33, 0xc4,                                          // XOR        RAX,RSP
-                0x48, 0x89, 0x44, 0x24, 0x70,                              // MOV        qword ptr [RSP + local_18],RAX
-                0x48, 0x8b, 0xd9,                                          // MOV        RBX,transform
-                0xc7, 0x81, 0x1c, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 // MOV        dword ptr [RCX + transform->field33_0x11c],0x0
-            ];
             let update_quaternion_fn_addr = builder
-                .region
-                .scan_aob_single(&memory_pattern)
+                .find(&aob::UPDATE_QUATERNION)
                 .context("Error finding update_quaternion addr")?;
 
             let det = GenericDetour::new(
@@ -187,21 +174,8 @@ impl Tweak for TransformEditTweak {
             // vehicle editor destructor. The editor object (and the transform storage inside
             // it) is only freed by this deleting destructor; the editor's unload/exit vtables
             // destroy UI but leave the object alive, so clearing the transform here is enough.
-            #[rustfmt::skip]
-            let memory_pattern = generate_aob_pattern![
-                0x48, 0x89, 0x5c, 0x24, 0x08,         // MOV        qword ptr [RSP + local_res8],RBX
-                0x57,                                 // PUSH       RDI
-                0x48, 0x83, 0xec, 0x20,               // SUB        RSP,0x20
-                0x8b, 0xda,                           // MOV        EBX,param_2
-                0x48, 0x8b, 0xf9,                     // MOV        RDI,param_1
-                0xe8, _, _, _, _,                     // CALL       _
-                0xf6, 0xc3, 0x01,                     // TEST       BL,0x1
-                0x74, _,                              // JZ         _
-                0xba, 0x30, 0x9d, 0x00, 0x00          // MOV        param_2,0x9d30 (object size on 1.15.28)
-            ];
             let editor_destructor_fn_addr = builder
-                .region
-                .scan_aob_single(&memory_pattern)
+                .find(&aob::EDITOR_DESTRUCTOR)
                 .context("Error finding editor_destructor addr")?;
 
             let det = GenericDetour::new(
@@ -216,41 +190,26 @@ impl Tweak for TransformEditTweak {
             det
         };
 
-        #[rustfmt::skip]
-        let disable_quaternion_slerp_injection = builder.injection(
-            // call that sets display matrix to interpolated quaternion
-            generate_aob_pattern![
-                0x48, 0x8d, 0x93, 0xc0, 0x00, 0x00, 0x00, // LEA        RDX,[RBX + 0xc0]
-                0x48, 0x8d, 0x4c, 0x24, 0x20,             // LEA        RCX,[RSP + 0x20]
-                0xe8, _, _, _, _                          // CALL       quaternion_to_matrix3f
-            ],
-            // NOP the CALL
-            vec![0x90; 5],
-            InjectAt::End,
-        ).context("Error finding quaternion slerp copy addr")?;
+        let disable_quaternion_slerp_injection = builder
+            .injection(
+                &aob::QUATERNION_SLERP_COPY,
+                // NOP the CALL
+                vec![0x90; 5],
+                InjectAt::End,
+            )
+            .context("Error finding quaternion slerp copy addr")?;
 
         // EAX here ends up being an increment count for a loop
         // but some matrices cause it to calculate 0 so the loop hangs
-        #[rustfmt::skip]
-        let memory_pattern = generate_aob_pattern![
-            0x41, 0x03, 0xc6,       // ADD        EAX,R14D
-            0x8b, 0x4d, 0x18,       // MOV        ECX,dword ptr [RBP + 0x18]
-            0x41, 0x0f, 0xaf, 0xc9, // IMUL       ECX,R9D
-            0x03, 0xc1,             // ADD        EAX,ECX
-            0x99,                   // CDQ
-            0x33, 0xc2,             // XOR        EAX,EDX
-            0x2b, 0xc2              // SUB        EAX,EDX
-        ];
-
         let mut safety_check_inject = builder
             .injection(
-                &memory_pattern,
+                &aob::TRANSFORM_SAFETY_CHECK,
                 {
                     // CALL safety_check
                     let mut inject = vec![0xff, 0x15, 0x02, 0x00, 0x00, 0x00, 0xeb, 0x08];
                     inject.extend_from_slice(&(safety_check as *const () as usize).to_le_bytes());
                     // pad with NOP
-                    inject.resize(memory_pattern.size, 0x90);
+                    inject.resize(aob::TRANSFORM_SAFETY_CHECK.size(), 0x90);
                     inject
                 },
                 InjectAt::Start,
@@ -260,26 +219,18 @@ impl Tweak for TransformEditTweak {
         // 1.15.28 changed the bytes after this call: the game now reloads RCX from
         // [RBP-0x78] itself, so the injection is exactly the 15 bytes of the pattern and
         // the hook must not replay the old reload.
-        #[rustfmt::skip]
-        let memory_pattern = generate_aob_pattern![
-            0x48, 0x8b, 0x51, 0x58,      // MOV        RDX,qword ptr [RCX + 0x58]
-            0x48, 0x8b, 0x12,            // MOV        RDX,qword ptr [RDX]
-            0x48, 0x8b, 0xce,            // MOV        RCX,RSI
-            0xe8, _, _, _, _             // CALL       set_placing_component
-        ];
-
-        #[rustfmt::skip]
         let hook_ctrl_click_injection = builder
             .injection(
-                &memory_pattern,
+                &aob::CTRL_CLICK_EYEDROP,
                 {
                     let mut inject = vec![
                         0x48, 0x8b, 0xd6, // MOV  RDX,RSI   (editor)
-                        0x48, 0xb8,       // MOV  RAX,imm64
+                        0x48, 0xb8, // MOV  RAX,imm64
                     ];
-                    inject.extend_from_slice(&(hook_ctrl_click as *const () as usize).to_le_bytes());
+                    inject
+                        .extend_from_slice(&(hook_ctrl_click as *const () as usize).to_le_bytes());
                     inject.extend_from_slice(&[0xff, 0xd0]); // CALL RAX
-                    debug_assert_eq!(inject.len(), memory_pattern.size);
+                    debug_assert_eq!(inject.len(), aob::CTRL_CLICK_EYEDROP.size());
                     inject
                 },
                 InjectAt::Start,
@@ -287,7 +238,7 @@ impl Tweak for TransformEditTweak {
             .context("Error finding ctrl click addr")?;
 
         unsafe {
-            let call = hook_ctrl_click_injection.entry_point + memory_pattern.size - 5;
+            let call = hook_ctrl_click_injection.entry_point + aob::CTRL_CLICK_EYEDROP.size() - 5;
             let rel = *((call + 1) as *const i32);
             let set_placing_component_fn_addr = (call + 5).wrapping_add_signed(rel as isize);
 
