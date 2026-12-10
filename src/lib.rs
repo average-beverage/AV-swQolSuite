@@ -3,8 +3,8 @@
 #![allow(clippy::unreadable_literal)]
 
 #[allow(clippy::module_name_repetitions)]
+pub mod game;
 pub mod tweaks;
-pub mod types;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -98,7 +98,11 @@ impl MainHud {
                 this.add_tweak::<DevModeTweak>(&process.region);
                 this.add_tweak::<TransformEditTweak>(&process.region);
             },
-            Err(err) => this.errors.entry("Process".to_owned()).or_default().push(err),
+            Err(err) => this
+                .errors
+                .entry("Process".to_owned())
+                .or_default()
+                .push(err),
         }
 
         if let Err(e) = this.load_config() {
@@ -113,8 +117,12 @@ impl MainHud {
         match tw {
             Ok(tw) => {
                 self.tweaks.push((tw, T::CONFIG_ID));
-            },
-            Err(e) => self.errors.entry(T::CONFIG_ID.to_owned()).or_default().push(e),
+            }
+            Err(e) => self
+                .errors
+                .entry(T::CONFIG_ID.to_owned())
+                .or_default()
+                .push(e),
         }
     }
 
@@ -164,7 +172,10 @@ impl MainHud {
 
         for (mut tw, _) in map {
             if let Err(e) = tw.uninit() {
-                self.errors.entry(tw.title().to_owned()).or_default().push(e);
+                self.errors
+                    .entry(tw.title().to_owned())
+                    .or_default()
+                    .push(e);
                 ok = false;
             }
         }
@@ -217,7 +228,10 @@ impl ImguiRenderLoop for MainHud {
 
         for (tw, _) in &mut self.tweaks {
             if let Err(e) = tw.constant_render(ui) {
-                self.errors.entry(tw.title().to_owned()).or_default().push(e);
+                self.errors
+                    .entry(tw.title().to_owned())
+                    .or_default()
+                    .push(e);
                 self.show = true;
             }
         }
@@ -262,7 +276,10 @@ impl ImguiRenderLoop for MainHud {
                 if ui.button("Reset to Default") {
                     for (tw, _) in &mut self.tweaks {
                         if let Err(e) = tw.reset_to_default() {
-                            self.errors.entry(tw.title().to_owned()).or_default().push(e);
+                            self.errors
+                                .entry(tw.title().to_owned())
+                                .or_default()
+                                .push(e);
                             self.show = true;
                         }
                     }
@@ -271,7 +288,10 @@ impl ImguiRenderLoop for MainHud {
                 if ui.button("Reset to Vanilla") {
                     for (tw, _) in &mut self.tweaks {
                         if let Err(e) = tw.reset_to_vanilla() {
-                            self.errors.entry(tw.title().to_owned()).or_default().push(e);
+                            self.errors
+                                .entry(tw.title().to_owned())
+                                .or_default()
+                                .push(e);
                             self.show = true;
                         }
                     }
@@ -314,14 +334,20 @@ impl ImguiRenderLoop for MainHud {
                     let mut render = || {
                         for i in &mut tweak_indices {
                             if let Err(e) = self.tweaks[*i].0.render(ui) {
-                                self.errors.entry(self.tweaks[*i].0.title().to_owned()).or_default().push(e);
+                                self.errors
+                                    .entry(self.tweaks[*i].0.title().to_owned())
+                                    .or_default()
+                                    .push(e);
                                 self.show = true;
                             }
                         }
 
                         for (tw, _) in &mut self.tweaks {
                             if let Err(e) = tw.render_category(ui, category.as_deref()) {
-                                self.errors.entry(tw.title().to_owned()).or_default().push(e);
+                                self.errors
+                                    .entry(tw.title().to_owned())
+                                    .or_default()
+                                    .push(e);
                                 self.show = true;
                             }
                         }
