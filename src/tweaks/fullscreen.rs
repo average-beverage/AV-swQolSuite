@@ -1,6 +1,7 @@
 use anyhow::Context;
 use hudhook::windows::Win32::UI::WindowsAndMessaging::{HWND_NOTOPMOST, WS_POPUP};
-use memory_rs::generate_aob_pattern;
+
+use crate::game::aob;
 
 use super::{Defaults, InjectAt, Tweak, TweakConfig};
 
@@ -20,47 +21,36 @@ impl Tweak for FullscreenTweak {
     {
         // remove auto minimize
 
-        #[rustfmt::skip]
-        let no_minimize_injection = builder.injection(
-            // code that minimizes the window on lost focus
-            generate_aob_pattern![
-                0x48, 0x8b, 0x8e, 0x48, 0x03, 0x00, 0x00, // MOV        RCX,qword ptr [RSI + 0x348]
-                0xba, 0x06, 0x00, 0x00, 0x00,             // MOV        EDX,0x6
-                0xff, 0x15, _, _, _, _                    // CALL       qword ptr [->USER32.DLL::ShowWindow]
-            ],
-            // NOP the ShowWindow call
-            vec![0x90; 6],
-            InjectAt::End,
-        ).context("Error finding minimize addr")?;
+        let no_minimize_injection = builder
+            .injection(
+                &aob::FULLSCREEN_NO_MINIMIZE,
+                // NOP the ShowWindow call
+                vec![0x90; 6],
+                InjectAt::End,
+            )
+            .context("Error finding minimize addr")?;
 
         // remove forced top level
 
-        #[rustfmt::skip]
-        let no_topmost_injection = builder.injection(
-            // hWndInsertAfter arg for SetWindowPos
-            generate_aob_pattern![
-                0x8b, _, 0xe0,                        // MOV        param_1,dword ptr [RBP + local_54[12]]
-                0x48, 0xc7, _, 0xff, 0xff, 0xff, 0xff // MOV        param_2,-0x1   (HWND_TOPMOST)
-            ],
-            // change HWND_TOPMOST to HWND_NOTOPMOST
-            HWND_NOTOPMOST.0.to_le_bytes()[0..4].to_vec(),
-            InjectAt::End,
-        ).context("Error finding topmost arg addr")?;
+        let no_topmost_injection = builder
+            .injection(
+                &aob::FULLSCREEN_NOT_TOPMOST,
+                // change HWND_TOPMOST to HWND_NOTOPMOST
+                HWND_NOTOPMOST.0.to_le_bytes()[0..4].to_vec(),
+                InjectAt::End,
+            )
+            .context("Error finding topmost arg addr")?;
 
         // force borderless
 
-        #[rustfmt::skip]
-        let borderless_injection = builder.injection(
-            // the MOV is flags for SetWindowLongW
-            generate_aob_pattern![
-                _, 0x83, _, _, _,            // CMP (unimportant)
-                0x74, _,                     // JZ (unimportant)
-                0xbb, 0x00, 0x00, 0x00, 0x86 // MOV        EBX,10000110000000000000000000000000b
-            ],
-            // remove WS_POPUP flag
-            (0x86000000 & !WS_POPUP.0).to_le_bytes().to_vec(),
-            InjectAt::End,
-        ).context("Error finding borderless args addr")?;
+        let borderless_injection = builder
+            .injection(
+                &aob::FULLSCREEN_BORDERLESS,
+                // remove WS_POPUP flag
+                (0x86000000 & !WS_POPUP.0).to_le_bytes().to_vec(),
+                InjectAt::End,
+            )
+            .context("Error finding borderless args addr")?;
 
         builder
             .toggle("Disable Minimize on Lost Focus", NO_MINIMIZE_DEFAULTS)
