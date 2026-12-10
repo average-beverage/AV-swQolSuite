@@ -8,12 +8,11 @@ use std::{
 };
 
 use anyhow::Context;
-use memory_rs::generate_aob_pattern;
 use retour::GenericDetour;
 
-use crate::tweaks::MemoryRegionExt;
+use crate::game::{aob, is_no_matches};
 
-use super::{is_no_matches, Defaults, Tweak, TweakConfig};
+use super::{Defaults, Tweak, TweakConfig};
 
 type LoadRomFn = extern "system" fn(*mut (), *mut (), usize, *mut ());
 type LoadSaveFn = extern "system" fn(*mut (), *mut (), *mut (), *mut (), *mut ());
@@ -56,8 +55,14 @@ impl Tweak for MultithreadedLoadingTweak {
                         hudhook::tracing::error!("load_rom pointer is not set");
                         return;
                     }
-                    let load_rom: LoadRomFn = std::mem::transmute::<*mut (), LoadRomFn>(load_rom_ptr);
-                    let args = (param_1 as usize, param_2 as usize, param_3, param_4 as usize);
+                    let load_rom: LoadRomFn =
+                        std::mem::transmute::<*mut (), LoadRomFn>(load_rom_ptr);
+                    let args = (
+                        param_1 as usize,
+                        param_2 as usize,
+                        param_3,
+                        param_4 as usize,
+                    );
 
                     // A failed spawn must not take the game down; fall back to the
                     // synchronous call.
@@ -70,8 +75,7 @@ impl Tweak for MultithreadedLoadingTweak {
                                 args.2,
                                 args.3 as *mut (),
                             );
-                        })
-                    {
+                        }) {
                         Ok(thread) => {
                             *LOAD_ROM_THREAD
                                 .lock()
@@ -84,24 +88,14 @@ impl Tweak for MultithreadedLoadingTweak {
                                 args.2,
                                 args.3 as *mut (),
                             );
-                        }
+                        },
                     }
                 }
             }
 
-            #[rustfmt::skip]
-            let load_rom_fn_addr = builder.region.scan_aob_single(&generate_aob_pattern![
-                0x40, 0x55,                              // PUSH       RBP
-                _,                                       // PUSH       _
-                _,                                       // PUSH       _
-                _,                                       // PUSH       _
-                _, _,                                    // PUSH       _
-                _, _,                                    // PUSH       _
-                _, _,                                    // PUSH       _
-                _, _,                                    // PUSH       _
-                _, 0x8d, 0x6c, _, 0xe1,                  // LEA        RBP,[RSP + -0x1f]
-                0x48, 0x81, 0xec, 0xf8, 0x00, 0x00, 0x00 // SUB        RSP,0xf8
-            ]).context("Error finding load_rom fn addr")?;
+            let load_rom_fn_addr = builder
+                .find(&aob::LOAD_ROM)
+                .context("Error finding load_rom fn addr")?;
 
             let det = GenericDetour::new(
                 std::mem::transmute::<usize, LoadRomFn>(load_rom_fn_addr),
@@ -150,45 +144,13 @@ impl Tweak for MultithreadedLoadingTweak {
                 }
             }
 
-            #[rustfmt::skip]
-            let load_save_1_15_28 = generate_aob_pattern![
-                _, 0x89, 0x5c, _, 0x20,                           // MOV        qword ptr [RSP + 0x20],RBX
-                _, 0x89, 0x44, _, 0x18,                           // MOV        qword ptr [RSP + 0x18],R8  (since 1.15.28)
-                _, 0x89, 0x54, _, 0x10,                           // MOV        qword ptr [RSP + 0x10],RDX
-                _,                                                // PUSH       _
-                _,                                                // PUSH       _
-                _,                                                // PUSH       _
-                _, _,                                             // PUSH       _
-                _, _,                                             // PUSH       _
-                _, _,                                             // PUSH       _
-                _, _,                                             // PUSH       _
-                _, 0x8d, 0x6c, _, 0xe1,                           // LEA        RBP,[RSP + -0x1f]
-                0x48, 0x81, 0xec, 0xa0, 0x00, 0x00, 0x00          // SUB        RSP,0xa0
-            ];
-
-            #[rustfmt::skip]
-            let load_save_legacy = generate_aob_pattern![
-                _, 0x89, 0x5c, _, 0x18,                           // MOV        qword ptr [RSP + 0x18],RBX
-                _, 0x89, 0x54, _, 0x10,                           // MOV        qword ptr [RSP + 0x10],RDX
-                _,                                                // PUSH       _
-                _,                                                // PUSH       _
-                _,                                                // PUSH       _
-                _, _,                                             // PUSH       _
-                _, _,                                             // PUSH       _
-                _, _,                                             // PUSH       _
-                _, _,                                             // PUSH       _
-                _, 0x8d, 0x6c, _, 0xe1,                           // LEA        RBP,[RSP + -0x1f]
-                0x48, 0x81, 0xec, 0xa0, 0x00, 0x00, 0x00          // SUB        RSP,0xa0
-            ];
-
             let load_save_fn_addr = builder
-                .region
-                .scan_aob_single(&load_save_1_15_28)
+                .find(&aob::LOAD_SAVE_1_15_28)
                 .or_else(|err| {
                     if !is_no_matches(&err) {
                         return Err(err);
                     }
-                    builder.region.scan_aob_single(&load_save_legacy)
+                    builder.find(&aob::LOAD_SAVE_LEGACY)
                 })
                 .context("Error finding load_save fn addr")?;
 
