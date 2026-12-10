@@ -78,7 +78,7 @@ impl fmt::Display for ScanAOBSingleError {
                     f,
                     "no match for {finds} (pattern targets version {version})"
                 )
-            }
+            },
             Self::MultipleMatches { finds, version, count } => write!(
                 f,
                 "{count} matches for {finds}, expected 1 (pattern targets version {version})"
