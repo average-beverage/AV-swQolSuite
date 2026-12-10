@@ -2,10 +2,9 @@ use std::{arch::asm, sync::atomic::Ordering};
 
 use anyhow::Context;
 use atomic_float::AtomicF32;
-use memory_rs::{
-    generate_aob_pattern,
-    internal::injections::{Inject, Injection},
-};
+use memory_rs::internal::injections::{Inject, Injection};
+
+use crate::game::aob;
 
 use super::{InjectAt, Tweak, TweakConfig};
 
@@ -46,24 +45,15 @@ impl Tweak for EditorCameraSpeedTweak {
         builder.set_category(Some("Editor"));
 
         // `xmm5 = param_1->shift_down ? 0.2 : 1.0`
-        #[rustfmt::skip]
-        let memory_pattern = generate_aob_pattern![
-            0x80, 0xb9, _, _, _, _, 0x00, // CMP      byte ptr [RCX + param_1->shift_down (0xe52 on 1.15.28)],0x0
-            0x74, 0x0a,                               // JZ       +0xA
-            0xf3, 0x0f, 0x10, 0x2d, _, _, _, _,       // MOVSS    XMM5,dword ptr [FLOAT_XXX]    = 0.2
-            0xeb, 0x08,                               // JMP      +0x8
-            0xf3, 0x0f, 0x10, 0x2d, _, _, _, _        // MOVSS    XMM5,dword ptr [FLOAT_XXX]    = 1.0
-        ];
-
         let mut speed_inject = builder
             .injection(
-                &memory_pattern,
+                &aob::EDITOR_CAMERA_SPEED,
                 {
                     // CALL custom_speed
                     let mut inject = vec![0xff, 0x15, 0x02, 0x00, 0x00, 0x00, 0xeb, 0x08];
                     inject.extend_from_slice(&(custom_speed as *const () as usize).to_le_bytes());
                     // pad with NOP
-                    inject.resize(memory_pattern.size, 0x90);
+                    inject.resize(aob::EDITOR_CAMERA_SPEED.size(), 0x90);
                     inject
                 },
                 InjectAt::Start,

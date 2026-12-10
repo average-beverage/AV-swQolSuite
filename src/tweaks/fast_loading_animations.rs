@@ -1,20 +1,14 @@
 use std::arch::naked_asm;
 
 use anyhow::Context;
-use memory_rs::{
-    generate_aob_pattern,
-    internal::injections::Injection,
-    internal::memory::MemoryPattern,
-};
+use memory_rs::internal::injections::Injection;
 
-use super::{is_no_matches, Defaults, InjectAt, MemoryRegionExt, Tweak, TweakConfig};
+use crate::game::{aob, is_no_matches, offsets, Aob};
+
+use super::{Defaults, InjectAt, Tweak, TweakConfig};
 
 const FAST_MENU_FADE_DEFAULTS: Defaults<bool> = Defaults::new(true, false);
 const SKIP_LOAD_FINISH_DEFAULTS: Defaults<bool> = Defaults::new(true, false);
-
-/// `MENU_FADE_CUR` on 1.15.28 (0xbdcf0 on 1.15.19 and 1.15.27).
-const MENU_FADE_CUR_1_15_28: usize = 0xbdeb0;
-const MENU_FADE_CUR_1_15_19: usize = 0xbdcf0;
 
 /// Offset of the `INC dword ptr [reg + disp32]` displacement in the matched pattern.
 const FADE_DISP_OFFSET: usize = 12;
@@ -44,58 +38,37 @@ impl Tweak for FastLoadingAnimationsTweak {
         // game updates (0xbdcf0 on 1.15.19/1.15.27, 0xbdeb0 on 1.15.28). The pattern
         // wildcards it and the displacement is read from the match, so the right increment
         // function is picked without hardcoding a version.
-        #[rustfmt::skip]
-        let memory_pattern = generate_aob_pattern![
-            0x49, 0x8B, 0xD7,                        // MOV    RDX,R15
-            0xff, 0x90, 0xf0, 0x00, 0x00, 0x00,      // CALL   qword ptr [RAX + 0xf0]
-            0x41, 0xff, 0x85, _, _, _, _             // INC    dword ptr [R13 + menu_state.fade_cur]
-        ];
-
         let menu_fade_injection = (|| -> anyhow::Result<Injection> {
-            match builder.region.scan_aob_single(&memory_pattern) {
+            match builder.find(&aob::MENU_FADE) {
                 Ok(addr) => {
                     let disp = unsafe { *((addr + FADE_DISP_OFFSET) as *const i32) } as isize;
                     let fade_fn = match disp.cast_unsigned() {
-                        MENU_FADE_CUR_1_15_28 => custom_fade_1_15_28 as *const () as usize,
-                        MENU_FADE_CUR_1_15_19 => custom_fade_1_15_19 as *const () as usize,
+                        offsets::menu_fade::V1_15_28 => custom_fade_1_15_28 as *const () as usize,
+                        offsets::menu_fade::V1_15_19 => custom_fade_1_15_19 as *const () as usize,
                         _ => anyhow::bail!(
                             "Unknown menu fade counter offset {disp:#x} (pattern matched, but this game build is not supported yet)"
                         ),
                     };
 
-                    return build_menu_fade_injection(&memory_pattern, addr, fade_fn);
+                    return build_menu_fade_injection(&aob::MENU_FADE, addr, fade_fn);
                 }
                 Err(err) if !is_no_matches(&err) => return Err(err),
                 Err(_) => {}
             }
 
             // 1.12.7 and older: the counter is in r15 (r14 on 1.12.6).
-            #[rustfmt::skip]
-            let legacy_1_12_7 = generate_aob_pattern![
-                0x49, 0x8B, 0xD4,                        // MOV    RDX,R12
-                0xff, 0x90, 0xf0, 0x00, 0x00, 0x00,      // CALL   qword ptr [RAX + 0xf0]
-                0x41, 0xff, 0x87, 0x90, 0xdb, 0x0b, 0x00 // INC    dword ptr [R15 + 0xbdb90]
-            ];
-            #[rustfmt::skip]
-            let legacy_1_12_6 = generate_aob_pattern![
-                0x49, 0x8B, 0xD4,                        // MOV    RDX,R12
-                0xff, 0x90, 0xf0, 0x00, 0x00, 0x00,      // CALL   qword ptr [RAX + 0xf0]
-                0x41, 0xff, 0x86, 0x80, 0xdb, 0x0b, 0x00 // INC    dword ptr [R14 + 0xbdb80]
-            ];
-
-            if let Ok(addr) = builder.region.scan_aob_single(&legacy_1_12_7) {
+            if let Ok(addr) = builder.find(&aob::MENU_FADE_1_12_7) {
                 build_menu_fade_injection(
-                    &legacy_1_12_7,
+                    &aob::MENU_FADE_1_12_7,
                     addr,
                     custom_fade_1_12_7 as *const () as usize,
                 )
             } else {
                 let addr = builder
-                    .region
-                    .scan_aob_single(&legacy_1_12_6)
+                    .find(&aob::MENU_FADE_1_12_6)
                     .context("(1.12.6 fallback)")?;
                 build_menu_fade_injection(
-                    &legacy_1_12_6,
+                    &aob::MENU_FADE_1_12_6,
                     addr,
                     custom_fade_1_12_6 as *const () as usize,
                 )
@@ -112,18 +85,14 @@ impl Tweak for FastLoadingAnimationsTweak {
 
         // --- skip loading wheel finish animation
 
-        #[rustfmt::skip]
-        let skip_load_finish_injection = builder.injection(
-            // `&& (visual_progress == 1.0)`
-            generate_aob_pattern![
-                0x0f, 0x2e, 0xc6, // UCOMISS    XMM0,XMM6
-                0x7a, 0x41,       // JP         +41
-                0x75, 0x3f        // JNZ        +3f
-            ],
-            // NOP the JNZ
-            vec![0x90, 0x90],
-            InjectAt::End,
-        ).context("Error finding skip load finish addr")?;
+        let skip_load_finish_injection = builder
+            .injection(
+                &aob::SKIP_LOADING_FINISH,
+                // NOP the JNZ
+                vec![0x90, 0x90],
+                InjectAt::End,
+            )
+            .context("Error finding skip load finish addr")?;
 
         builder
             .toggle("Skip Loading Finish Animation", SKIP_LOAD_FINISH_DEFAULTS)
@@ -139,20 +108,16 @@ impl Tweak for FastLoadingAnimationsTweak {
 /// Builds the call to `fade_fn` at `addr`. The sequence is the classic
 /// `CALL [RIP+2]; JMP +8; <absolute function pointer>` trick, padded to the matched
 /// instruction length so no bytes of the original code are left half-overwritten.
-fn build_menu_fade_injection(
-    pattern: &MemoryPattern,
-    addr: usize,
-    fade_fn: usize,
-) -> anyhow::Result<Injection> {
+fn build_menu_fade_injection(aob: &Aob, addr: usize, fade_fn: usize) -> anyhow::Result<Injection> {
     anyhow::ensure!(
-        pattern.size == 16,
+        aob.size() == 16,
         "Unexpected menu fade pattern size {}",
-        pattern.size
+        aob.size()
     );
 
     let mut inject = vec![0xff, 0x15, 0x02, 0x00, 0x00, 0x00, 0xeb, 0x08];
     inject.extend_from_slice(&(fade_fn as u64).to_le_bytes());
-    anyhow::ensure!(inject.len() == pattern.size);
+    anyhow::ensure!(inject.len() == aob.size());
 
     Ok(Injection::new(addr, inject))
 }
