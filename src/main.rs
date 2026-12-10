@@ -59,7 +59,7 @@ fn check_patterns() {
                 failed += 1;
                 println!("FAIL  {}  [{}]", aob.finds, aob.version);
                 println!("      {error}");
-            }
+            },
         }
     }
 
