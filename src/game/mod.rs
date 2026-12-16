@@ -6,6 +6,7 @@
 
 pub mod aob;
 pub mod offsets;
+mod pe;
 pub mod types;
 pub mod version;
 
