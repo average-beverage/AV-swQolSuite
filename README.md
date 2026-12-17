@@ -25,8 +25,8 @@ swQolSuite is not a cheating/griefing tool, please do not request features that 
 
 ## Download
 > The prebuilt artifacts linked below are from the upstream project and do **not** contain
-> this Stormworks 1.15.28 update. Build this working tree (or use a release from this tree)
-> for 1.15.28.
+> this Stormworks 1.15.33 update. Build this working tree (or use a release from this tree)
+> for 1.15.33.
 
 For releases, see [Releases](../../releases).<br/>
 For dev builds: sign in to GitHub, go [here](https://github.com/PieKing1215/swQolSuite/actions/workflows/autobuild.yml?query=branch%3Amain+is%3Asuccess), click the latest one, scroll down to "Artifacts" and download it.<br/>
@@ -47,7 +47,7 @@ You can press the grave/backtick/tilde key [`` `~ ``] to toggle the visibility o
 ## Game Updates
 The patches are set up so they should usually continue to work after game updates unless related parts of code were touched.<br/>
 If after an update any patches fail, you should just get an error in the error window and the failing tweak will be disabled until it is updated to work again.<br/>
-The current patterns target **Stormworks 1.15.28**. Older builds are still matched by fallback patterns where available, but are not tested.
+The current patterns target **Stormworks 1.15.33**. Older builds are still matched by fallback patterns where available, but are not tested.
 
 # Features
 See [Tweaks & Settings](https://github.com/PieKing1215/swQolSuite/wiki/Tweaks-&-Settings)

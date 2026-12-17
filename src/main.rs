@@ -51,7 +51,7 @@ fn check_patterns() {
                 passed += 1;
                 println!("OK    {address:#x}  {}  [{}]", aob.finds, aob.version);
             },
-            Err(_) if aob.version != version::V1_15_28 => {
+            Err(_) if aob.version != version::CURRENT => {
                 skipped += 1;
                 println!("SKIP  {}  [{}] (legacy pattern)", aob.finds, aob.version);
             },

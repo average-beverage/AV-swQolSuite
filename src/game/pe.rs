@@ -270,17 +270,17 @@ mod tests {
         let image = test_image();
         assert_eq!(iat_slots(&image, BASE, "Sleep"), vec![BASE + 0x280]);
         assert_eq!(iat_slots(&image, BASE, "malloc"), vec![BASE + 0x288]);
-        assert!(iat_slots(&image, BASE, "VirtualAlloc").is_empty());
+        assert_eq!(iat_slots(&image, BASE, "VirtualAlloc"), Vec::<usize>::new());
     }
 
     #[test]
     fn rejects_bad_headers_without_panicking() {
-        assert!(iat_slots(&[], BASE, "Sleep").is_empty());
-        assert!(iat_slots(&[0u8; 64], BASE, "Sleep").is_empty());
+        assert_eq!(iat_slots(&[], BASE, "Sleep"), Vec::<usize>::new());
+        assert_eq!(iat_slots(&[0u8; 64], BASE, "Sleep"), Vec::<usize>::new());
 
         let mut image = test_image();
         image[0..2].fill(0);
-        assert!(iat_slots(&image, BASE, "Sleep").is_empty());
+        assert_eq!(iat_slots(&image, BASE, "Sleep"), Vec::<usize>::new());
     }
 
     #[test]
@@ -330,8 +330,11 @@ mod tests {
             let file_offset = site - BASE + call_offset;
             image[file_offset] = 0xff;
             image[file_offset + 1] = 0x15;
-            let displacement = (target as isize - (site + 11) as isize) as i32;
-            image[file_offset + 2..file_offset + 6].copy_from_slice(&displacement.to_le_bytes());
+            image[file_offset + 2..file_offset + 6].copy_from_slice(&displacement_bytes(
+                site,
+                call_offset,
+                target,
+            ));
         }
 
         let sites = vec![fake_site, sleep_site_a, sleep_site_b];
@@ -341,13 +344,22 @@ mod tests {
         );
     }
 
+    fn displacement_bytes(site: usize, call_offset: usize, target: usize) -> [u8; 4] {
+        let next = site + call_offset + 6;
+        let displacement = if target >= next {
+            i32::try_from(target - next).expect("test displacement fits in i32")
+        } else {
+            -i32::try_from(next - target).expect("test displacement fits in i32")
+        };
+        displacement.to_le_bytes()
+    }
+
     fn write_sleep_match(image: &mut [u8], site: usize, target: usize) {
         let offset = site - BASE;
         image[offset..offset + 5].copy_from_slice(&[0xb9, 0x0a, 0x00, 0x00, 0x00]);
         image[offset + 5] = 0xff;
         image[offset + 6] = 0x15;
-        let displacement = (target as isize - (site + 11) as isize) as i32;
-        image[offset + 7..offset + 11].copy_from_slice(&displacement.to_le_bytes());
+        image[offset + 7..offset + 11].copy_from_slice(&displacement_bytes(site, 5, target));
         image[offset + 11] = 0x48;
     }
 
@@ -365,6 +377,38 @@ mod tests {
         assert_eq!(
             filter_call_sites(&image, BASE, sites, 5, &[sleep_slot]),
             vec![sleep_site]
+        );
+    }
+
+    fn write_jz_sleep_match(image: &mut [u8], site: usize, target: usize) {
+        let offset = site - BASE;
+        image[offset..offset + 2].copy_from_slice(&[0x74, 0x0b]);
+        image[offset + 2..offset + 7].copy_from_slice(&[0xb9, 0x0a, 0x00, 0x00, 0x00]);
+        image[offset + 7] = 0xff;
+        image[offset + 8] = 0x15;
+        image[offset + 9..offset + 13].copy_from_slice(&displacement_bytes(site, 7, target));
+        image[offset + 13] = 0x48;
+    }
+
+    #[test]
+    fn filters_jz_prefixed_sleep_call_at_later_offset() {
+        let mut image = test_image();
+        let sleep_slot = iat_slots(&image, BASE, "Sleep")[0];
+        let malloc_slot = iat_slots(&image, BASE, "malloc")[0];
+        let sleep_site = BASE + 0x440;
+        let other_site = BASE + 0x460;
+        write_jz_sleep_match(&mut image, sleep_site, sleep_slot);
+        write_jz_sleep_match(&mut image, other_site, malloc_slot);
+
+        let sites = [sleep_site, other_site];
+        assert_eq!(
+            filter_call_sites(&image, BASE, sites, 7, &[sleep_slot]),
+            vec![sleep_site]
+        );
+        // The old offset points into the MOV immediate, not the call opcode.
+        assert_eq!(
+            filter_call_sites(&image, BASE, sites, 5, &[sleep_slot]),
+            Vec::<usize>::new()
         );
     }
 }

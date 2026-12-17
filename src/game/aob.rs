@@ -1,7 +1,7 @@
 //! Every byte pattern ("array of bytes") the suite scans the game's code for.
 //!
 //! Patterns live here, not in the tweaks, so a game update has one reviewable
-//! list. Each entry says what it finds and which build it was last verified against.
+//! list. Each entry says what it finds and which build it targets.
 //! `_` matches any byte.
 
 use std::fmt;
@@ -16,7 +16,7 @@ use super::{pe, version};
 pub struct Aob {
     /// What the pattern is meant to find.
     pub finds: &'static str,
-    /// The game build the pattern was last verified against.
+    /// The game build the pattern targets.
     pub version: &'static str,
     /// Extra check for a pattern that leaves an imported call's target open.
     import_call: Option<ImportCallCheck>,
@@ -172,7 +172,7 @@ pub fn is_no_matches(err: &anyhow::Error) -> bool {
 #[rustfmt::skip]
 pub const DEV_MODE_RING: Aob = Aob {
     finds: "the dev-mode ring lookup: capacity divide, ring data load, and the comparison whose JZ the tweak flips",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0xf7, 0x35, _, _, _, _,       // DIV        dword ptr [ring capacity]
@@ -199,7 +199,7 @@ pub const DEV_MODE_RING_LEGACY: Aob = Aob {
 #[rustfmt::skip]
 pub const EDITOR_CAMERA_SPEED: Aob = Aob {
     finds: "the editor camera's shift check and the 0.2/1.0 speed select",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x80, 0xb9, _, _, _, _, 0x00, // CMP      byte ptr [RCX + shift_down],0x0
@@ -216,7 +216,7 @@ pub const EDITOR_CAMERA_SPEED: Aob = Aob {
 #[rustfmt::skip]
 pub const PLACEMENT_SUPPORT_CHECK: Aob = Aob {
     finds: "the entry of the editor placement support check, including the 1.15.28 vehicle load",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0x89, 0x5c, 0x24, 0x18,             // MOV      qword ptr [RSP + 0x18],RBX
@@ -252,7 +252,7 @@ pub const PLACEMENT_SUPPORT_CHECK_LEGACY: Aob = Aob {
 #[rustfmt::skip]
 pub const PLACEMENT_MERGE_CHECK: Aob = Aob {
     finds: "the entry of the editor merge check",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0x8b, 0xc4,                        // MOV        RAX,RSP
@@ -273,7 +273,7 @@ pub const PLACEMENT_MERGE_CHECK: Aob = Aob {
 #[rustfmt::skip]
 pub const HIDDEN_COMPONENT_CHECK_1: Aob = Aob {
     finds: "the first test of a component definition's hidden flag (0x20000000), with the JA it guards",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0xa9, 0x00, 0x00, 0x00, 0x20, // TEST       RAX,0x20000000
@@ -284,7 +284,7 @@ pub const HIDDEN_COMPONENT_CHECK_1: Aob = Aob {
 #[rustfmt::skip]
 pub const HIDDEN_COMPONENT_CHECK_2: Aob = Aob {
     finds: "the second hidden-flag test, including the load from [RSI+0x2b8]",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0x8b, 0x86, 0xb8, 0x02, 0x00, 0x00, // MOV        RAX,qword ptr [RSI + 0x2b8]
@@ -298,7 +298,7 @@ pub const HIDDEN_COMPONENT_CHECK_2: Aob = Aob {
 #[rustfmt::skip]
 pub const MENU_FADE: Aob = Aob {
     finds: "the main-menu fade increment and the call before it; the displacement is read from the match",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x49, 0x8B, 0xD7,                        // MOV    RDX,R15
@@ -334,7 +334,7 @@ pub const MENU_FADE_1_12_6: Aob = Aob {
 #[rustfmt::skip]
 pub const SKIP_LOADING_FINISH: Aob = Aob {
     finds: "the visual-progress == 1.0 check before the loading wheel finish animation",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x0f, 0x2e, 0xc6, // UCOMISS    XMM0,XMM6
@@ -349,7 +349,7 @@ pub const SKIP_LOADING_FINISH: Aob = Aob {
 #[rustfmt::skip]
 pub const FULLSCREEN_NO_MINIMIZE: Aob = Aob {
     finds: "the ShowWindow(SW_MINIMIZE) call made when the fullscreen window loses focus",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0x8b, 0x8e, 0x48, 0x03, 0x00, 0x00, // MOV        RCX,qword ptr [RSI + 0x348]
@@ -361,7 +361,7 @@ pub const FULLSCREEN_NO_MINIMIZE: Aob = Aob {
 #[rustfmt::skip]
 pub const FULLSCREEN_NOT_TOPMOST: Aob = Aob {
     finds: "the HWND_TOPMOST argument passed to SetWindowPos",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x8b, _, 0xe0,                        // MOV        param_1,dword ptr [RBP + local_54[12]]
@@ -372,7 +372,7 @@ pub const FULLSCREEN_NOT_TOPMOST: Aob = Aob {
 #[rustfmt::skip]
 pub const FULLSCREEN_BORDERLESS: Aob = Aob {
     finds: "the WS_POPUP flag load for the fullscreen window style",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         _, 0x83, _, _, _,            // CMP (unimportant)
@@ -384,11 +384,35 @@ pub const FULLSCREEN_BORDERLESS: Aob = Aob {
 // ---------------------------------------------------------------------------------------
 // map_lag
 
-// The call displacement is wildcarded, so check its target against the Sleep
-// import slot. Another imported function called with 10 must not match.
+// 1.15.33 added a Sleep(10) retry loop in the audio code. The map call is
+// guarded by a JZ that skips it, so match that JZ to tell the two calls apart.
+// The call displacement is wildcarded, so also check its target against the
+// Sleep import slot.
+
+/// Offset of the Sleep duration immediate inside [`MAP_SLEEP`].
+pub const MAP_SLEEP_MS_OFFSET: isize = 3;
+
 #[rustfmt::skip]
 pub const MAP_SLEEP: Aob = Aob {
     finds: "the Sleep(10) call in the map screen's render path",
+    version: version::V1_15_33,
+    import_call: Some(ImportCallCheck { import: "Sleep", call_offset: 7 }),
+    build: || generate_aob_pattern![
+        0x74, 0x0B,                   // JZ         +0xB (skip the Sleep call)
+        0xB9, 0x0A, 0x00, 0x00, 0x00, // MOV        param_1,0xa (10)
+        0xFF, 0x15, _, _, _, _,       // CALL       qword ptr [->KERNEL32.DLL::Sleep]
+        0x48                          // MOV        ... (unimportant)
+    ],
+};
+
+// Older builds matched the map call without the guard jump.
+
+/// Offset of the Sleep duration immediate inside [`MAP_SLEEP_1_15_28`].
+pub const MAP_SLEEP_1_15_28_MS_OFFSET: isize = 1;
+
+#[rustfmt::skip]
+pub const MAP_SLEEP_1_15_28: Aob = Aob {
+    finds: "the Sleep(10) call in the map screen's render path on builds before 1.15.33",
     version: version::V1_15_28,
     import_call: Some(ImportCallCheck { import: "Sleep", call_offset: 5 }),
     build: || generate_aob_pattern![
@@ -404,7 +428,7 @@ pub const MAP_SLEEP: Aob = Aob {
 #[rustfmt::skip]
 pub const LOAD_ROM: Aob = Aob {
     finds: "the entry of the load_rom function",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x40, 0x55,                              // PUSH       RBP
@@ -423,7 +447,7 @@ pub const LOAD_ROM: Aob = Aob {
 #[rustfmt::skip]
 pub const LOAD_SAVE_1_15_28: Aob = Aob {
     finds: "the entry of the load_save function on 1.15.28, including the R8 stack spill",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         _, 0x89, 0x5c, _, 0x20,                  // MOV        qword ptr [RSP + 0x20],RBX
@@ -467,7 +491,7 @@ pub const LOAD_SAVE_LEGACY: Aob = Aob {
 #[rustfmt::skip]
 pub const UPDATE_QUATERNION: Aob = Aob {
     finds: "the entry of the update_quaternion function",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x40, 0x53,                                                // PUSH       RBX
@@ -483,7 +507,7 @@ pub const UPDATE_QUATERNION: Aob = Aob {
 #[rustfmt::skip]
 pub const EDITOR_DESTRUCTOR: Aob = Aob {
     finds: "the vehicle editor's deleting destructor",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0x89, 0x5c, 0x24, 0x08,         // MOV        qword ptr [RSP + local_res8],RBX
@@ -501,7 +525,7 @@ pub const EDITOR_DESTRUCTOR: Aob = Aob {
 #[rustfmt::skip]
 pub const QUATERNION_SLERP_COPY: Aob = Aob {
     finds: "the copy that sets the editor display matrix from the interpolated quaternion",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0x8d, 0x93, 0xc0, 0x00, 0x00, 0x00, // LEA        RDX,[RBX + 0xc0]
@@ -513,7 +537,7 @@ pub const QUATERNION_SLERP_COPY: Aob = Aob {
 #[rustfmt::skip]
 pub const TRANSFORM_SAFETY_CHECK: Aob = Aob {
     finds: "the loop-increment calculation that can become zero for stretched matrices",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x41, 0x03, 0xc6,       // ADD        EAX,R14D
@@ -529,7 +553,7 @@ pub const TRANSFORM_SAFETY_CHECK: Aob = Aob {
 #[rustfmt::skip]
 pub const CTRL_CLICK_EYEDROP: Aob = Aob {
     finds: "the Ctrl+Click eyedrop's set_placing_component call",
-    version: version::V1_15_28,
+    version: version::V1_15_33,
     import_call: None,
     build: || generate_aob_pattern![
         0x48, 0x8b, 0x51, 0x58,      // MOV        RDX,qword ptr [RCX + 0x58]
@@ -558,6 +582,7 @@ pub const ALL: &[&Aob] = &[
     &FULLSCREEN_NOT_TOPMOST,
     &FULLSCREEN_BORDERLESS,
     &MAP_SLEEP,
+    &MAP_SLEEP_1_15_28,
     &LOAD_ROM,
     &LOAD_SAVE_1_15_28,
     &LOAD_SAVE_LEGACY,
@@ -567,3 +592,50 @@ pub const ALL: &[&Aob] = &[
     &TRANSFORM_SAFETY_CHECK,
     &CTRL_CLICK_EYEDROP,
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn map_sleep_pattern_has_guard_jump() {
+        let pattern = MAP_SLEEP.pattern();
+        let map_call = [
+            0x74, 0x0B, 0xB9, 0x0A, 0x00, 0x00, 0x00, 0xFF, 0x15, 0x11, 0x22, 0x33, 0x44, 0x48,
+        ];
+        assert_eq!(pattern.size, map_call.len());
+        assert!(pattern.scan(&map_call));
+
+        let mut wrong_jump = map_call;
+        wrong_jump[1] = 0x0C;
+        assert!(!pattern.scan(&wrong_jump));
+
+        let mut no_jump = map_call;
+        no_jump[0] = 0x90;
+        no_jump[1] = 0x90;
+        assert!(!pattern.scan(&no_jump));
+    }
+
+    #[test]
+    fn map_sleep_offsets_match_pattern_layout() {
+        let current = MAP_SLEEP
+            .import_call
+            .expect("current pattern has an import check");
+        assert_eq!(current.import, "Sleep");
+        assert_eq!(current.call_offset, 7);
+        assert_eq!(MAP_SLEEP_MS_OFFSET, 3);
+        assert_eq!(MAP_SLEEP.version, version::CURRENT);
+
+        let legacy = MAP_SLEEP_1_15_28
+            .import_call
+            .expect("legacy pattern has an import check");
+        assert_eq!(legacy.import, "Sleep");
+        assert_eq!(legacy.call_offset, 5);
+        assert_eq!(MAP_SLEEP_1_15_28_MS_OFFSET, 1);
+        assert_ne!(MAP_SLEEP_1_15_28.version, version::CURRENT);
+
+        assert_eq!(MAP_SLEEP.pattern().size, 14);
+        assert_eq!(MAP_SLEEP_1_15_28.pattern().size, 12);
+        assert!(ALL.iter().any(|aob| std::ptr::eq(*aob, &MAP_SLEEP_1_15_28)));
+    }
+}
