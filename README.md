@@ -2,9 +2,8 @@
 
 More info: [The Future of swQolSuite](https://github.com/PieKing1215/swQolSuite/issues/4)
 
-> **Stormworks 1.15.28 update:** this working tree updates the memory patterns and
-> editor offsets for Stormworks 1.15.28 (the 64-bit audio engine update). The upstream
-> project is still on hiatus, and the EULA warning still applies.
+> **Stormworks 1.15.33 update:** this working tree updates the memory patterns and
+> editor offsets for the latest Stormworks release.
 
 # swQolSuite
 Mod for [Stormworks: Build and Rescue](https://store.steampowered.com/app/573090/Stormworks_Build_and_Rescue/) that adds some QOL settings.<br/>
